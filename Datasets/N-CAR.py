@@ -105,9 +105,6 @@ mAP = []
 af = 0.1
 ae = 1.00
 ve = 50
-x0 = 0
-y0 = 0
-z0 = 0
 frame_length = 10e4
 exp_af = math.exp(-af)
 exp_ae = math.exp(-ae)
@@ -140,9 +137,6 @@ async def my_function():
     af = 0.1
     ae = 1.00
     ve = 50
-    x0 = 0
-    y0 = 0
-    z0 = 0
     exp_af = math.exp(-af)
     exp_ae = math.exp(-ae)
     frame_length = 10e6
@@ -206,6 +200,9 @@ async def my_function():
                 m = pixel_idx % width
                 n = pixel_idx // width
                 if 0 <= m < width and 0 <= n < height:
+                    x0 = 0
+                    y0 = 0
+                    z0 = 0
                     for k in range(max_length):
                         st1 = polarity_list[k]
                         x0 = exp_af * x0 + st1
