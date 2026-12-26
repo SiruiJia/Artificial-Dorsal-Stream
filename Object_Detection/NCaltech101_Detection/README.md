@@ -1,4 +1,4 @@
-# N-Caltech101 object detection (Full)
+# N-Caltech101 object detection
 
 Full CCNN + signed Gaussian-derivative wavelet + sign threshold, followed by
 Faster R-CNN with MobileNetV3-Large FPN. This release retains the Full branch
