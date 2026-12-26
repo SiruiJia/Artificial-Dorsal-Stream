@@ -1,4 +1,4 @@
-# EVIMO2v2 event motion segmentation (Full)
+# EVIMO2v2 event motion segmentation
 
 This folder contains the Full CCNN + Gaussian-derivative wavelet + sign-threshold
 model, its data loader, ResNet-34 segmentation network, training, validation,
