@@ -1,0 +1,36 @@
+{
+  "train": [
+    "train/scene10_dyn_train_00_000000",
+    "train/scene10_dyn_train_01_000000",
+    "train/scene10_dyn_train_02_000000",
+    "train/scene10_dyn_train_03_000000",
+    "train/scene10_dyn_train_04_000000",
+    "train/scene12_dyn_test_00_000000",
+    "train/scene12_dyn_test_01_000000",
+    "train/scene13_dyn_test_01_000000",
+    "train/scene13_dyn_test_02_000000",
+    "train/scene13_dyn_test_03_000000",
+    "train/scene14_dyn_test_00_000000",
+    "train/scene14_dyn_test_01_000000",
+    "train/scene14_dyn_test_02_000000",
+    "train/scene15_dyn_test_00_000000",
+    "train/scene15_dyn_test_03_000000",
+    "train/scene15_dyn_test_04_000000",
+    "train/scene15_dyn_test_06_000000",
+    "train/scene6_dyn_train_03_000000"
+  ],
+  "val": [
+    "train/scene9_dyn_train_01_000000",
+    "train/scene9_dyn_train_06_000000"
+  ],
+  "test": [
+    "eval/scene13_dyn_test_00_000000",
+    "eval/scene13_dyn_test_05_000000",
+    "eval/scene14_dyn_test_03_000000",
+    "eval/scene14_dyn_test_04_000000",
+    "eval/scene14_dyn_test_05_000000",
+    "eval/scene15_dyn_test_01_000000",
+    "eval/scene15_dyn_test_02_000000",
+    "eval/scene15_dyn_test_05_000000"
+  ]
+}
