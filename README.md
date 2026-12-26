@@ -17,13 +17,13 @@ Event cameras are bio-inspired vision sensors that encode visual information wit
 | Task | Code |
 | --- | --- |
 | Object classification | [Object_Classification](Object_Classification/) — event preprocessing and classification demo |
-| Object detection | [Object_Detection](Object_Detection/) — [N-Caltech101 Full detector](Object_Detection/NCaltech101_Detection/) and [original IoU utilities](Object_Detection/IoU/) |
+| Object detection | [Object_Detection](Object_Detection/) — [N-Caltech101 detector](Object_Detection/NCaltech101_Detection/) and [original IoU utilities](Object_Detection/IoU/) |
 | Motion segmentation | [Motion_Segmentation/EVIMO2](Motion_Segmentation/EVIMO2/) |
 | Monocular depth estimation | [Monocular_Depth_Estimation/DENSE](Monocular_Depth_Estimation/DENSE/) |
 
 ## Quick Start
 
-Run the classification scripts from the classification directory (configure the original data paths before execution):
+For the original classification demo, run the scripts from the classification directory (configure the original data paths before execution). For N-CARS evaluation use the official-split experiment below, rather than a random 3:1:1 split:
 
 ```bash
 cd Object_Classification
@@ -31,6 +31,19 @@ python Datasets/N-CAR.py
 python demo/train.py
 python demo/test.py
 ```
+
+### N-CARS (official train/test split)
+
+The N-CARS experiment uses the dataset's predefined training and test folders. With random seed 2024, 20% of the official training set is reserved for stratified validation (12,337 training and 3,085 validation samples). All 8,607 official test samples are held out. N-CARS is not partitioned using the random 3:1:1 protocol.
+
+From `Object_Classification/`, run the original revised experiment:
+
+```bash
+python -m pip install numpy pywavelets opencv-python torch torchvision pretrainedmodels scikit-learn tqdm
+python run_ncars_reviewer4.py all --data-root PATH_TO_Prophesee_Dataset_n_cars --seeds 2024
+```
+
+The script retains its existing independent-pixel reset, shuffled-sample verification, model training and classification metric. The optional legacy single-column label mode is diagnostic only, not a valid accuracy measurement.
 
 The N-CARS sample-order verification script is also available in this directory:
 
