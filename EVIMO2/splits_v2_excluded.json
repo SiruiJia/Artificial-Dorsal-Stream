@@ -1,0 +1,25 @@
+[
+  {
+    "sequence": "train/scene9_dyn_train_02_000000",
+    "events": 2694123,
+    "mask_keys": 29,
+    "meta_frames": 49,
+    "matched_mask_ids": 0,
+    "valid_samples": 0,
+    "sample_mask_keys": [
+      "mask_0000000023",
+      "mask_0000000047",
+      "mask_0000000021"
+    ],
+    "sample_meta_ids": [
+      "272",
+      "273",
+      "274"
+    ],
+    "event_time_first_last": [
+      4.550134658813477,
+      5.349916934967041
+    ],
+    "matched_mask_time_first_last": []
+  }
+]
