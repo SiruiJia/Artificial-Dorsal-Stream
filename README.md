@@ -12,18 +12,30 @@ Event cameras are bio-inspired vision sensors that encode visual information wit
 
 • PyTorch 2.4.1+ and corresponding torchvision
 
+## Experiment directories
+
+| Task | Code |
+| --- | --- |
+| Object classification | [Object_Classification](Object_Classification/) — event preprocessing and classification demo |
+| Object detection | [Object_Detection](Object_Detection/) — [N-Caltech101 Full detector](Object_Detection/NCaltech101_Detection/) and [original IoU utilities](Object_Detection/IoU/) |
+| Motion segmentation | [Motion_Segmentation/EVIMO2](Motion_Segmentation/EVIMO2/) |
+| Monocular depth estimation | [Monocular_Depth_Estimation/DENSE](Monocular_Depth_Estimation/DENSE/) |
+
 ## Quick Start
-with data:
-```python
-python datasets/N-CAR.py
+
+Run the classification scripts from the classification directory (configure the original data paths before execution):
+
+```bash
+cd Object_Classification
+python Datasets/N-CAR.py
+python demo/train.py
+python demo/test.py
 ```
 
-with train:
-```python
- python demo/train.py
+The N-CARS sample-order verification script is also available in this directory:
+
+```bash
+python Datasets/verify_ncars_order_invariance.py --data-root PATH_TO_Prophesee_Dataset_n_cars
 ```
 
-with test:
-```python
- python demo/test.py
-```
+For the three downstream tasks, follow the individual READMEs linked above. The legacy IoU utilities import `read_dataset` from the classification preprocessing directory; include `Object_Classification/Datasets` on Python's module search path if running those utilities. The original experimental source files and their relative subdirectory structure have been preserved.
