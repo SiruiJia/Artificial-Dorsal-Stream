@@ -1,6 +1,7 @@
 """TPAMI reviewer #4 N-CARS revision, based on uploaded ACDF and original classifier.
 Official test split, zero CCNN state per independent pixel, full sample-order verification.
-Original DAT decoding, scalar recurrence, gaus1 1..3, threshold and classifier retained.
+The decoder and per-sample preprocessing execute the repository N-CAR.py directly.
+Only the dataset traversal/split differ; the classifier and verification are retained.
 Binary LabelBinarizer is expanded to two columns so ORIGINAL target argmax is valid.
 --legacy-labels preserves the literal one-column label behavior for diagnostic only.
 Run: python run_ncars_reviewer4.py all
@@ -9,6 +10,7 @@ scikit-learn, tqdm.
 """
 from __future__ import annotations
 import argparse
+import ast
 import csv
 import hashlib
 import json
@@ -54,112 +56,82 @@ def check_or_write(path, data):
         dump(path, data)
 
 
-def load_atis_data(filename, flipX=0, flipY=0):
-    td_data = {}
+SOURCE = Path(__file__).resolve().parent / "Datasets" / "N-CAR.py"
 
-    with open(filename, 'rb') as f:
-        header = []
-        num_comment_lines = 0
-        while True:
-            pos = f.tell()
-            line = f.readline().decode('utf-8', errors='ignore').strip()
-            if not line.startswith('%'):
-                f.seek(pos)
-                break
-            words = line.split()
-            if len(words) > 2:
-                if words[1] == 'Date' and len(words) > 3:
-                    header.append((words[1], f"{words[2]} {words[3]}"))
-                else:
-                    header.append((words[1], words[2]))
-            num_comment_lines += 1
 
-        evType, evSize = 0, 8
-        if num_comment_lines > 0:
-            evType = int.from_bytes(f.read(1), byteorder='little')
-            evSize = int.from_bytes(f.read(1), byteorder='little')
-
-        bof = f.tell()
-        f.seek(0, 2) 
-        file_size = f.tell()
-        num_events = (file_size - bof) // evSize
-
-        f.seek(bof, 0) 
-        all_ts = np.fromfile(f, dtype=np.uint32, count=num_events)
-        f.seek(bof + 4, 0)
-        all_addr = np.fromfile(f, dtype=np.uint32, count=num_events)
-
-    td_data['ts'] = all_ts.astype(np.float64)
-
-    xmask = 0x00003FFF
-    ymask = 0x0FFFC000
-    polmask = 0x10000000
-    xshift = 0
-    yshift = 14
-    polshift = 28
-
-    all_addr = np.abs(all_addr) 
-    td_data['x'] = ((all_addr & xmask) >> xshift)
-    td_data['y'] = ((all_addr & ymask) >> yshift)
-    td_data['p'] = -1 + 2 * ((all_addr & polmask) >> polshift).astype(np.float32)
-    # (np.float64)
-    
-    if flipX > 0:
-        td_data['x'] = flipX - td_data['x']
-    if flipY > 0:
-        td_data['y'] = flipY - td_data['y']
-
-    return td_data
+def _assigns(node, name):
+    return isinstance(node, ast.Assign) and any(
+        isinstance(target, ast.Name) and target.id == name for target in node.targets
+    )
 
 
 class IndependentEncoder:
-    """Original scalar recurrence; state reset before each independent pixel."""
+    """Execute N-CAR.py without changing any of its per-sample encoding statements.
+
+    Only the original hard-coded directory traversal and file naming are
+    bypassed: discover() supplies official train/test file paths. Keep one
+    persistent namespace per encoder so that the source script itself is
+    responsible for resetting CCNN states and clearing the pixel dictionary.
+    """
     def __init__(self):
-        self.x0 = self.y0 = self.z0 = 0
-        self.exp_af = math.exp(-AF)
-        self.exp_ae = math.exp(-AE)
+        tree = ast.parse(SOURCE.read_text(encoding="utf-8"), filename=str(SOURCE))
+        decoder = next(n for n in tree.body if isinstance(n, ast.FunctionDef)
+                       and n.name == "load_atis_data")
+        main = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef)
+                    and n.name == "my_function")
+        outer_loop = next(n for n in main.body if isinstance(n, ast.For))
+        setup = main.body[:main.body.index(outer_loop)]
+        candidates = [
+            n for n in ast.walk(outer_loop) if isinstance(n, ast.For)
+            and any(_assigns(child, "td_data") for child in n.body)
+            and any(_assigns(child, "frame_path") for child in n.body)
+        ]
+        if len(candidates) != 1:
+            raise ValueError("Could not identify the original N-CARS sample loop.")
+        body = candidates[0].body
+        start = next(i for i, n in enumerate(body) if _assigns(n, "td_data"))
+        stop = next(i for i, n in enumerate(body) if _assigns(n, "frame_path"))
+        cleanup = [
+            n for n in body[stop:] if isinstance(n, ast.Expr)
+            and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute)
+            and n.value.func.attr == "clear"
+        ]
+
+        def compile_nodes(nodes):
+            return compile(ast.fix_missing_locations(ast.Module(body=nodes, type_ignores=[])),
+                           str(SOURCE), "exec")
+
+        self.namespace = {"np": np, "math": math, "pywt": pywt}
+        exec(compile_nodes([decoder] + setup), self.namespace)
+        self.process = compile_nodes(body[start:stop])
+        self.cleanup = compile_nodes(cleanup)
+        # Preserve the optional reverse-pixel diagnostic, outside the normal
+        # experiment path. The actual official experiment never reverses pixels.
+        pixel_loop = next(i for i in range(start, stop)
+                          if isinstance(body[i], ast.For)
+                          and isinstance(body[i].target, ast.Tuple)
+                          and any(_assigns(n, "m") for n in body[i].body))
+        self.before_pixels = compile_nodes(body[start:pixel_loop])
+        self.after_pixels = compile_nodes(body[pixel_loop:stop])
 
     def encode(self, path, pixel_reverse=False):
-        td_data = load_atis_data(str(path))
-        num = len(td_data['x']) - 1
-        x = [int(v) for v in td_data['x'][:num]]
-        y = [int(v) for v in td_data['y'][:num]]
-        p = [int(v) for v in td_data['p'][:num]]
-        under_100 = [v for v in x if v < 100]
-        if not under_100 or not y:
-            raise ValueError(f"Original N-CAR.py cannot derive frame dimensions: {path}")
-        width, height = max(under_100)+1, max(y)+1
-        polarity_dict = {}
-        cropped = 0
-        for i in range(num):
-            if 0 <= x[i] < width and 0 <= y[i] < height:
-                pixel_idx = y[i]*width+x[i]
-                polarity_dict.setdefault(pixel_idx, []).append(p[i])
-            else:
-                cropped += 1
-        sequence = np.zeros(STEPS)
-        video_real = np.zeros((3, STEPS))
-        result_img = np.zeros((height, width))
-        items = list(polarity_dict.items())
+        ns = self.namespace
+        ns["file1"] = [str(path)]
+        ns["j"] = 0
         if pixel_reverse:
-            items.reverse()
-        for pixel_idx, polarity_list in items:
-            polarity_list += [polarity_list[-1]] * (STEPS-len(polarity_list))
-            m, n = pixel_idx % width, pixel_idx // width
-            # Reviewer #4: no state inheritance from any earlier pixel or sample.
-            self.x0 = self.y0 = self.z0 = 0
-            for k in range(STEPS):
-                st1 = polarity_list[k]
-                self.x0 = self.exp_af*self.x0+st1
-                self.y0 = self.exp_ae*self.y0+VE*self.z0
-                self.z0 = 1/(1+math.exp(-(self.x0-self.y0)))
-                sequence[k] = self.z0
-            cwtmatr, _ = pywt.cwt(sequence, np.arange(1,4), "gaus1")
-            for i1 in range(cwtmatr.shape[0]):
-                for j1 in range(cwtmatr.shape[1]):
-                    video_real[i1,j1] = cwtmatr[i1,j1].real
-            result_img[n,m] = 255 if np.sum(video_real) < 0 else 0
-        return result_img.astype(np.uint8), cropped
+            exec(self.before_pixels, ns)
+            ns["polarity_dict"] = dict(reversed(list(ns["polarity_dict"].items())))
+            exec(self.after_pixels, ns)
+        else:
+            exec(self.process, ns)
+
+        # Audit only: the original crop and mask have already been computed.
+        data = ns["filtered_data"]
+        cropped = sum(not (0 <= x < ns["width"] and 0 <= y < ns["height"])
+                      for x, y in zip(data["x"], data["y"]))
+        mask = ns["result_img"].astype(np.uint8)
+        exec(self.cleanup, ns)
+        return mask, cropped
 
 
 def digest(mask):
@@ -507,7 +479,9 @@ def main():
         return
     out.mkdir(parents=True,exist_ok=True)
     check_or_write(out/"encoding_protocol.json",{"root":str(root),"encoder":CONFIG,
-        "source":URL,"code_sha256":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "source":URL,"encoder_source":"Datasets/N-CAR.py",
+        "encoder_source_sha256":hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
+        "code_sha256":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "official_full_expected":not args.allow_partial,"records":rows})
     split=make_split(rows);check_or_write(out/"split.json",split)
     print("Fixed split:",{k:len(v) for k,v in split.items()},flush=True)
