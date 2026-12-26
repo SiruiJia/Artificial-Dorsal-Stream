@@ -1,4 +1,4 @@
-# DENSE monocular depth estimation (Full)
+# DENSE monocular depth estimation
 
 Full CCNN + Gaussian-derivative wavelet + sign threshold, followed by the
 E2Depth-style recurrent U-Net. This release retains the Full branch of the
